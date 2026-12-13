@@ -1,0 +1,93 @@
+
+PLAY [Safe and Idempotent Ubuntu 24.04 Security Patching] **********************
+
+TASK [Gathering Facts] *********************************************************
+ok: [target-node-1]
+
+TASK [Verify target OS is Ubuntu 24.04 (noble)] ********************************
+ok: [target-node-1] => {
+    "changed": false,
+    "msg": "OS check passed: Ubuntu 24.04 (noble)."
+}
+
+TASK [Check available disk space on root filesystem (/)] ***********************
+ok: [target-node-1] => (item={'mount': '/', 'device': '/dev/root', 'fstype': 'ext4', 'options': 'rw,relatime,discard,errors=remount-ro,commit=30', 'dump': 0, 'passno': 0, 'size_total': 7203201024, 'size_available': 4795772928, 'block_size': 4096, 'block_total': 1758594, 'block_available': 1170843, 'block_used': 587751, 'inode_total': 917504, 'inode_available': 827565, 'inode_used': 89939, 'uuid': '3d9f3efa-bc86-464f-a5ff-28af13ce0d79'}) => {
+    "ansible_loop_var": "item",
+    "changed": false,
+    "item": {
+        "block_available": 1170843,
+        "block_size": 4096,
+        "block_total": 1758594,
+        "block_used": 587751,
+        "device": "/dev/root",
+        "dump": 0,
+        "fstype": "ext4",
+        "inode_available": 827565,
+        "inode_total": 917504,
+        "inode_used": 89939,
+        "mount": "/",
+        "options": "rw,relatime,discard,errors=remount-ro,commit=30",
+        "passno": 0,
+        "size_available": 4795772928,
+        "size_total": 7203201024,
+        "uuid": "3d9f3efa-bc86-464f-a5ff-28af13ce0d79"
+    },
+    "msg": "Disk space check passed (4573 MB free)."
+}
+skipping: [target-node-1] => (item={'mount': '/snap/amazon-ssm-agent/13349', 'device': '/dev/loop0', 'fstype': 'squashfs', 'options': 'ro,nodev,relatime,errors=continue,threads=single', 'dump': 0, 'passno': 0, 'size_total': 29884416, 'size_available': 0, 'block_size': 131072, 'block_total': 228, 'block_available': 0, 'block_used': 228, 'inode_total': 14, 'inode_available': 0, 'inode_used': 14, 'uuid': 'N/A'}) 
+skipping: [target-node-1] => (item={'mount': '/snap/core22/3177', 'device': '/dev/loop1', 'fstype': 'squashfs', 'options': 'ro,nodev,relatime,errors=continue,threads=single', 'dump': 0, 'passno': 0, 'size_total': 77725696, 'size_available': 0, 'block_size': 131072, 'block_total': 593, 'block_available': 0, 'block_used': 593, 'inode_total': 14207, 'inode_available': 0, 'inode_used': 14207, 'uuid': 'N/A'}) 
+skipping: [target-node-1] => (item={'mount': '/snap/snapd/28332', 'device': '/dev/loop2', 'fstype': 'squashfs', 'options': 'ro,nodev,relatime,errors=continue,threads=single', 'dump': 0, 'passno': 0, 'size_total': 34209792, 'size_available': 0, 'block_size': 131072, 'block_total': 261, 'block_available': 0, 'block_used': 261, 'inode_total': 623, 'inode_available': 0, 'inode_used': 623, 'uuid': 'N/A'}) 
+skipping: [target-node-1] => (item={'mount': '/boot', 'device': '/dev/nvme0n1p16', 'fstype': 'ext4', 'options': 'rw,relatime', 'dump': 0, 'passno': 0, 'size_total': 923156480, 'size_available': 739483648, 'block_size': 4096, 'block_total': 225380, 'block_available': 180538, 'block_used': 44842, 'inode_total': 58496, 'inode_available': 57895, 'inode_used': 601, 'uuid': '77cb78ba-801a-4f51-9035-cc3cdd4d221d'}) 
+skipping: [target-node-1] => (item={'mount': '/boot/efi', 'device': '/dev/nvme0n1p15', 'fstype': 'vfat', 'options': 'rw,relatime,fmask=0077,dmask=0077,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro', 'dump': 0, 'passno': 0, 'size_total': 109395456, 'size_available': 102995968, 'block_size': 512, 'block_total': 213663, 'block_available': 201164, 'block_used': 12499, 'inode_total': 0, 'inode_available': 0, 'inode_used': 0, 'uuid': 'D3BA-ACD8'}) 
+
+TASK [Check if apt/dpkg is locked by another process] **************************
+ok: [target-node-1]
+
+TASK [Refresh apt package metadata cache] **************************************
+ok: [target-node-1]
+
+TASK [Capture package versions BEFORE patching] ********************************
+ok: [target-node-1]
+
+TASK [Identify pending updates from Ubuntu -security pocket] *******************
+ok: [target-node-1]
+
+TASK [Apply security-only updates (default mode)] ******************************
+changed: [target-node-1]
+
+TASK [Apply full system upgrade (when enable_full_upgrade is true)] ************
+skipping: [target-node-1]
+
+TASK [Apply urgent hotfix packages with minimum version check] *****************
+skipping: [target-node-1]
+
+TASK [Capture package versions AFTER patching] *********************************
+ok: [target-node-1]
+
+TASK [Compute upgraded packages (old version -> new version)] ******************
+ok: [target-node-1]
+
+TASK [Check if /var/run/reboot-required exists] ********************************
+ok: [target-node-1]
+
+TASK [Report pending reboot when reboot_if_required is false] ******************
+skipping: [target-node-1]
+
+TASK [Reboot host and wait for SSH when reboot_if_required is true] ************
+skipping: [target-node-1]
+
+TASK [Refresh apt cache for post-patch security verification] ******************
+ok: [target-node-1]
+
+TASK [Verify no security updates remain pending] *******************************
+ok: [target-node-1]
+
+TASK [Ensure local reports directory exists on controller] *********************
+changed: [target-node-1 -> localhost]
+
+TASK [Write timestamped patch execution report on controller] ******************
+changed: [target-node-1 -> localhost]
+
+PLAY RECAP *********************************************************************
+target-node-1              : ok=15   changed=3    unreachable=0    failed=0    skipped=4    rescued=0    ignored=0   
+

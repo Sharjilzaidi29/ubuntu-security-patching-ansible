@@ -1,0 +1,29 @@
+
+PLAY [Safe and Idempotent Ubuntu 24.04 Security Patching] **********************
+
+TASK [Gathering Facts] *********************************************************
+ok: [target-node-1]
+
+TASK [Verify target OS is Ubuntu 24.04 (noble)] ********************************
+[ERROR]: Task failed: Action failed: Unsupported OS detected (Ubuntu resolute). This playbook requires Ubuntu 24.04 (noble).
+Origin: /workspaces/ubuntu-security-patching-ansible./playbook.yml:9:7
+
+7
+8   pre_tasks:
+9     - name: Verify target OS is Ubuntu 24.04 (noble)
+        ^ column 7
+
+fatal: [target-node-1]: FAILED! => {
+    "assertion": "ansible_distribution_release == expected_os_codename",
+    "changed": false,
+    "evaluated_to": false,
+    "msg": "Unsupported OS detected (Ubuntu resolute). This playbook requires Ubuntu 24.04 (noble)."
+}
+
+NO MORE HOSTS LEFT *************************************************************
+
+NO MORE HOSTS LEFT *************************************************************
+
+PLAY RECAP *********************************************************************
+target-node-1              : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+

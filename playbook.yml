@@ -1,0 +1,195 @@
+---
+- name: Safe and Idempotent Ubuntu 24.04 Security Patching
+  hosts: "{{ target_hosts | default('ubuntu_servers') }}"
+  gather_facts: true
+  serial: "{{ batch_serial | default(1) }}"
+  max_fail_percentage: "{{ batch_max_fail_percentage | default(0) }}"
+
+  pre_tasks:
+    - name: Verify target OS is Ubuntu 24.04 (noble)
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+          - ansible_distribution_release == expected_os_codename
+        fail_msg: >-
+          Unsupported OS detected ({{ ansible_distribution }} {{ ansible_distribution_release }}).
+          This playbook requires Ubuntu 24.04 ({{ expected_os_codename }}).
+        success_msg: "OS check passed: Ubuntu 24.04 ({{ expected_os_codename }})."
+
+    - name: Check available disk space on root filesystem (/)
+      ansible.builtin.assert:
+        that:
+          - item.mount == '/'
+          - (item.size_available / 1048576) | int >= (min_root_free_mb | int)
+        fail_msg: >-
+          Insufficient free space on root filesystem:
+          {{ (item.size_available / 1048576) | int }} MB available,
+          minimum {{ min_root_free_mb }} MB required.
+        success_msg: "Disk space check passed ({{ (item.size_available / 1048576) | int }} MB free)."
+      loop: "{{ ansible_mounts }}"
+      when: item.mount == '/'
+
+    - name: Check if apt/dpkg is locked by another process
+      ansible.builtin.shell: |
+        set -o pipefail
+        fuser /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend /var/lib/apt/lists/lock /var/cache/apt/archives/lock >/dev/null 2>&1
+      args:
+        executable: /bin/bash
+      register: apt_lock_check
+      changed_when: false
+      failed_when: apt_lock_check.rc == 0
+
+  tasks:
+    - name: Refresh apt package metadata cache
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
+
+    - name: Capture package versions BEFORE patching
+      ansible.builtin.shell: |
+        set -o pipefail
+        dpkg-query -W -f='${Package}=${Version}\n' | sort
+      args:
+        executable: /bin/bash
+      register: pkgs_before
+      changed_when: false
+
+    - name: Identify pending updates from Ubuntu -security pocket
+      ansible.builtin.shell: |
+        set -o pipefail
+        apt-get -s -o Dir::Etc::SourceList=/etc/apt/sources.list.d/ubuntu.sources upgrade 2>/dev/null \
+          | grep "^Inst " | grep -i "\-security" | awk '{print $2}' | sort -u || true
+      args:
+        executable: /bin/bash
+      register: security_pkg_list
+      when: not (enable_full_upgrade | bool)
+      changed_when: false
+
+    - name: Apply security-only updates (default mode)
+      ansible.builtin.apt:
+        name: "{{ security_pkg_list.stdout_lines }}"
+        state: latest
+        only_upgrade: true
+      when:
+        - not (enable_full_upgrade | bool)
+        - security_pkg_list.stdout_lines | length > 0
+      register: security_upgrade_result
+
+    - name: Apply full system upgrade (when enable_full_upgrade is true)
+      ansible.builtin.apt:
+        upgrade: dist
+      when: enable_full_upgrade | bool
+      register: full_upgrade_result
+
+    - name: Apply urgent hotfix packages with minimum version check
+      ansible.builtin.apt:
+        name: "{{ item.name }}{{ '=' + item.min_version if (item.min_version is defined and item.min_version | length > 0) else '' }}"
+        state: present
+      loop: "{{ hotfix_packages }}"
+      when: hotfix_packages | length > 0
+      register: hotfix_result
+
+    - name: Capture package versions AFTER patching
+      ansible.builtin.shell: |
+        set -o pipefail
+        dpkg-query -W -f='${Package}=${Version}\n' | sort
+      args:
+        executable: /bin/bash
+      register: pkgs_after
+      changed_when: false
+
+    - name: Compute upgraded packages (old version -> new version)
+      ansible.builtin.set_fact:
+        upgraded_packages_diff: >-
+          {%- set before_map = {} -%}
+          {%- for line in pkgs_before.stdout_lines -%}
+            {%- set parts = line.split('=', 1) -%}
+            {%- if parts | length == 2 -%}
+              {%- set _ = before_map.update({parts[0]: parts[1]}) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- set diffs = [] -%}
+          {%- for line in pkgs_after.stdout_lines -%}
+            {%- set parts = line.split('=', 1) -%}
+            {%- if parts | length == 2 and parts[0] in before_map and before_map[parts[0]] != parts[1] -%}
+              {%- set _ = diffs.append(parts[0] ~ ': ' ~ before_map[parts[0]] ~ ' -> ' ~ parts[1]) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ diffs }}
+
+    - name: Check if /var/run/reboot-required exists
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_required_file
+
+    - name: Report pending reboot when reboot_if_required is false
+      ansible.builtin.debug:
+        msg: "REBOOT PENDING on {{ inventory_hostname }} (/var/run/reboot-required exists), skipping reboot because reboot_if_required=false."
+      when:
+        - reboot_required_file.stat.exists
+        - not (reboot_if_required | bool)
+
+    - name: Reboot host and wait for SSH when reboot_if_required is true
+      ansible.builtin.reboot:
+        msg: "Reboot triggered by Ansible security patching playbook"
+        reboot_timeout: "{{ reboot_timeout_sec }}"
+      when:
+        - reboot_required_file.stat.exists
+        - reboot_if_required | bool
+      register: reboot_action
+
+  post_tasks:
+    - name: Refresh apt cache for post-patch security verification
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Verify no security updates remain pending
+      ansible.builtin.shell: |
+        set -o pipefail
+        apt-get -s upgrade 2>/dev/null | grep "^Inst " | grep -i "\-security" || true
+      args:
+        executable: /bin/bash
+      register: remaining_security_updates
+      changed_when: false
+      failed_when:
+        - not ansible_check_mode
+        - remaining_security_updates.stdout_lines | length > 0
+
+    - name: Ensure local reports directory exists on controller
+      ansible.builtin.file:
+        path: "{{ report_output_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      become: false
+      when: not ansible_check_mode
+
+    - name: Write timestamped patch execution report on controller
+      ansible.builtin.copy:
+        dest: "{{ report_output_dir }}/patch-report-{{ inventory_hostname }}-{{ ansible_date_time.iso8601_basic_short }}.txt"
+        mode: "0644"
+        content: |
+          ============================================================
+          UBUNTU 24.04 SECURITY PATCHING REPORT
+          ============================================================
+          Timestamp     : {{ ansible_date_time.iso8601 }}
+          Host          : {{ inventory_hostname }} ({{ ansible_host | default(inventory_hostname) }})
+          OS Release    : {{ ansible_distribution }} {{ ansible_distribution_version }} ({{ ansible_distribution_release }})
+          Patch Mode    : {{ 'Full Upgrade' if (enable_full_upgrade | bool) else 'Security Updates Only (-security)' }}
+          Reboot Policy : reboot_if_required={{ reboot_if_required }}
+          Reboot Status : {% if reboot_action is defined and reboot_action.changed %}Rebooted and SSH verified{% elif reboot_required_file.stat.exists %}Reboot Pending (not executed){% else %}No reboot required{% endif %}
+
+          Upgraded Packages (Old Version -> New Version):
+          {% if upgraded_packages_diff | length > 0 %}
+          {% for pkg in upgraded_packages_diff %}
+            - {{ pkg }}
+          {% endfor %}
+          {% else %}
+            - None (0 packages upgraded)
+          {% endif %}
+          ============================================================
+      delegate_to: localhost
+      become: false
+      when: not ansible_check_mode

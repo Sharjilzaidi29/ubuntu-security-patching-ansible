@@ -1,0 +1,21 @@
+---
+# Target OS & Pre-check thresholds
+expected_os_codename: "noble"
+min_root_free_mb: 1024
+
+# Patching mode: false = -security pocket only (default), true = full upgrade
+enable_full_upgrade: false
+
+# Hotfix packages list (e.g., [{name: "openssh-server", min_version: "1:9.6p1-3ubuntu13.5"}])
+hotfix_packages: []
+
+# Reboot policy: false = report pending reboot only (default), true = reboot & wait
+reboot_if_required: false
+reboot_timeout_sec: 300
+
+# Rolling rollout settings
+batch_serial: 1
+batch_max_fail_percentage: 0
+
+# Evidence report output path on Ansible controller
+report_output_dir: "./reports"
