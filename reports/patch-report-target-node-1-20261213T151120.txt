@@ -1,0 +1,14 @@
+============================================================
+UBUNTU 24.04 SECURITY PATCHING REPORT
+============================================================
+Timestamp     : 2026-12-13T15:11:20Z
+Host          : target-node-1 (16.179.205.125)
+OS Release    : Ubuntu 24.04 (noble)
+Patch Mode    : Security Updates Only (-security)
+Reboot Policy : reboot_if_required=False
+Reboot Status : No reboot required
+Upgraded Packages (Old Version -> New Version):
+  - gcc-14-base: 14.2.0-4ubuntu2~24.04.1 -> 14.2.0-4ubuntu2~24.04.2
+  - libgcc-s1: 14.2.0-4ubuntu2~24.04.1 -> 14.2.0-4ubuntu2~24.04.2
+  - libstdc++6: 14.2.0-4ubuntu2~24.04.1 -> 14.2.0-4ubuntu2~24.04.2
+============================================================

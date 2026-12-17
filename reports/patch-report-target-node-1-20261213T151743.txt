@@ -1,0 +1,12 @@
+============================================================
+UBUNTU 24.04 SECURITY PATCHING REPORT
+============================================================
+Timestamp     : 2026-12-13T15:17:43Z
+Host          : target-node-1 (16.179.205.125)
+OS Release    : Ubuntu 24.04 (noble)
+Patch Mode    : Security Updates Only (-security)
+Reboot Policy : reboot_if_required=False
+Reboot Status : No reboot required
+Upgraded Packages (Old Version -> New Version):
+  - None (0 packages upgraded)
+============================================================

@@ -1,5 +1,4 @@
 *.pem
 *.key
 .vault_pass
-reports/*.txt
 _pycache_/
