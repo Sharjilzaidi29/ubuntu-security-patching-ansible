@@ -9,3 +9,14 @@ An inventory-driven Ansible playbook that safely applies Ubuntu 24.04 (noble) se
 
 ```bash
 ansible-galaxy collection install -r requirements.yml
+```
+## Test Evidence
+
+### 1. Hotfix Run (hotfix_packages)
+![Hotfix Run Output](screenshots/hotfix-run.png)
+
+### 2. Ansible Lint Output
+![Ansible Lint Output](screenshots/ansible-lint.png)
+
+### 3. Before & After Patch Report
+![Patch Report Before and After](screenshots/patch-report.png)
